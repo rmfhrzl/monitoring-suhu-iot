@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Monitoring Suhu</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    .card {
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      width: 450px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+
+    .suhu {
+      font-size: 42px;
+      font-weight: bold;
+      color: #ff5722;
+    }
+
+    .status {
+      margin-bottom: 15px;
+      font-size: 14px;
+      color: green;
+    }
+
+    .slider-box {
+      margin-top: 20px;
+    }
+
+    button {
+      margin-top: 8px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>Monitoring Suhu</h1>
+
+    <div class="suhu">
+      <span id="suhu">--</span> °C
+    </div>
+
+    <div class="status" id="status">● Online</div>
+
+    <canvas id="grafikSuhu" height="150"></canvas>
+
+    <div class="slider-box">
+      <label><b>Batas Suhu (°C)</b></label><br>
+      <input type="range" min="-20" max="20" value="5" id="slider" style="width:100%;">
+      <p>Batas: <span id="nilaiBatas">5</span> °C</p>
+      <button onclick="kirimBatas()">Kirim Batas</button>
+    </div>
+  </div>
+
+  <script>
+    const suhuData = [];
+    const waktuData = [];
+
+    const ctx = document.getElementById("grafikSuhu").getContext("2d");
+    const grafik = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: waktuData,
+        datasets: [{
+          label: "Suhu (°C)",
+          data: suhuData,
+          borderColor: "#ff5722",
+          backgroundColor: "rgba(255,87,34,0.2)",
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+
+    const slider = document.getElementById("slider");
+    const nilaiBatas = document.getElementById("nilaiBatas");
+
+    slider.oninput = () => {
+      nilaiBatas.innerText = slider.value;
+    };
+
+    async function ambilSuhu() {
+      try {
+        const response = await fetch("/api/suhu");
+        const data = await response.json();
+
+        document.getElementById("suhu").innerText = data.suhu;
+
+        const now = new Date().toLocaleTimeString("id-ID");
+
+        if (suhuData.length >= 10) {
+          suhuData.shift();
+          waktuData.shift();
+        }
+
+        suhuData.push(data.suhu);
+        waktuData.push(now);
+        grafik.update();
+
+        document.getElementById("status").innerText = "● Online";
+        document.getElementById("status").style.color = "green";
+
+      } catch (error) {
+        document.getElementById("status").innerText = "● Offline";
+        document.getElementById("status").style.color = "red";
+      }
+    }
+
+    async function kirimBatas() {
+      try {
+        await fetch("/api/batas-suhu", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ batas: slider.value })
+        });
+
+        alert("Batas suhu berhasil dikirim");
+
+      } catch (error) {
+        alert("Gagal mengirim batas suhu");
+      }
+    }
+
+    ambilSuhu();
+    setInterval(ambilSuhu, 5000);
+  </script>
+
+</body>
+</html>
